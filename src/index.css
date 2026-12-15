@@ -21,7 +21,7 @@
   body {
     background: radial-gradient(ellipse at top, #1D0E17 0%, #0F080C 60%, #0A0508 100%);
     min-height: 100vh;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 

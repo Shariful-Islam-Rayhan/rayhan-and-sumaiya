@@ -17,7 +17,7 @@ type Lang = 'bn' | 'en';
 
 const BASE = import.meta.env.BASE_URL;
 const START_DATE = new Date('2022-08-12T00:00:00+06:00');
-const AUTO_SCROLL_SPEED = 42; // Smooth px/sec reading pace
+const AUTO_SCROLL_SPEED = 48; // Smooth px/sec reading pace
 
 const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 function fmtNum(n: number, lang: Lang): string {
@@ -186,7 +186,7 @@ export default function App() {
       }
 
       accScrollRef.current += AUTO_SCROLL_SPEED * dt;
-      window.scrollTo({ top: Math.round(accScrollRef.current), behavior: 'auto' });
+      window.scrollTo({ top: Math.round(accScrollRef.current), behavior: 'instant' as ScrollBehavior });
       rafId = requestAnimationFrame(tick);
     };
 
@@ -210,7 +210,7 @@ export default function App() {
       window.setTimeout(() => {
         accScrollRef.current = window.scrollY;
         setAutoScroll(true);
-      }, 1500);
+      }, 900);
     }, 1050);
   };
 
@@ -243,7 +243,7 @@ export default function App() {
   const isBn = lang === 'bn';
 
   return (
-    <div className="relative min-h-screen bg-[#0D070A] text-[#FAF4EC] overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#0D070A] text-[#FAF4EC] overflow-x-clip">
       <GoldDustCanvas />
 
       {/* Royal Double-Curtain Opening Gate */}
