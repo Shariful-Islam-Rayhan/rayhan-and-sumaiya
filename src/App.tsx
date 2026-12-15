@@ -3,6 +3,8 @@ import {
   ChevronDown,
   Heart,
   MailOpen,
+  Pause,
+  Play,
   Sparkles,
   Volume2,
   VolumeX,
@@ -15,6 +17,7 @@ type Lang = 'en' | 'bn';
 
 const BASE = import.meta.env.BASE_URL;
 const START_DATE = new Date('2022-08-12T00:00:00+06:00');
+const AUTO_SCROLL_PX_PER_SEC = 40;
 
 const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 function fmtNum(n: number, lang: Lang): string {
@@ -129,10 +132,13 @@ export default function App() {
   const [gateHidden, setGateHidden] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
   const [muted, setMuted] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(false);
   const [letterOpen, setLetterOpen] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; cap: string } | null>(null);
   const [now, setNow] = useState(() => new Date());
   const audioRef = useRef<RomanticAudioPlayer | null>(null);
+  const scrollPosRef = useRef(0);
+  const lastTsRef = useRef<number | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -148,11 +154,48 @@ export default function App() {
           if (e.isIntersecting) e.target.classList.add('is-visible');
         });
       },
-      { threshold: 0.14 }
+      { threshold: 0.12 }
     );
     els.forEach((el) => obs.observe(el));
     return () => obs.disconnect();
   }, [gateHidden]);
+
+  useEffect(() => {
+    if (!autoScroll || !gateHidden || lightbox) {
+      lastTsRef.current = null;
+      return;
+    }
+
+    scrollPosRef.current = window.scrollY;
+    let rafId = 0;
+
+    const tick = (ts: number) => {
+      if (lastTsRef.current === null) lastTsRef.current = ts;
+      const dt = Math.min((ts - lastTsRef.current) / 1000, 0.08);
+      lastTsRef.current = ts;
+
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (scrollPosRef.current >= maxScroll - 2) {
+        setAutoScroll(false);
+        return;
+      }
+
+      scrollPosRef.current += AUTO_SCROLL_PX_PER_SEC * dt;
+      window.scrollTo(0, scrollPosRef.current);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const pauseOnUser = () => setAutoScroll(false);
+    window.addEventListener('wheel', pauseOnUser, { passive: true });
+    window.addEventListener('touchstart', pauseOnUser, { passive: true });
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('wheel', pauseOnUser);
+      window.removeEventListener('touchstart', pauseOnUser);
+    };
+  }, [autoScroll, gateHidden, lightbox]);
 
   const elapsed = useMemo(() => getElapsed(now), [now]);
 
@@ -163,7 +206,11 @@ export default function App() {
     }
     audioRef.current.start();
     audioRef.current.setMuted(muted);
-    window.setTimeout(() => setGateHidden(true), 820);
+
+    window.setTimeout(() => {
+      setGateHidden(true);
+      window.setTimeout(() => setAutoScroll(true), 3000);
+    }, 820);
   };
 
   const toggleMute = () => {
@@ -176,13 +223,26 @@ export default function App() {
     audioRef.current.setMuted(next);
   };
 
+  const toggleAutoScroll = () => {
+    if (!autoScroll) {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (window.scrollY >= maxScroll - 10) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollPosRef.current = 0;
+        window.setTimeout(() => setAutoScroll(true), 700);
+        return;
+      }
+      scrollPosRef.current = window.scrollY;
+    }
+    setAutoScroll((prev) => !prev);
+  };
+
   const isBn = lang === 'bn';
 
   return (
     <div className="relative min-h-screen bg-[#0D070A] text-[#FAF4EC] overflow-x-hidden">
       <GoldDustCanvas />
 
-      {/* Opening Velvet Gate */}
       {!gateHidden && (
         <div
           className={`fixed inset-0 z-50 flex items-center justify-center p-5 bg-[radial-gradient(ellipse_at_center,#2D1522_0%,#12080E_65%,#070305_100%)] ${
@@ -223,7 +283,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Centered Mobile-First Vertical Story Column (Enveloh-inspired) */}
       <div className="relative z-20 mx-auto w-full max-w-[520px] min-h-screen bg-[linear-gradient(180deg,#160C11_0%,#12090E_50%,#180D13_100%)] shadow-[0_0_100px_rgba(0,0,0,0.7)] border-x border-[#D4AF6A]/15">
         {/* 1. HERO */}
         <section className="relative min-h-[96vh] flex flex-col justify-end overflow-hidden">
@@ -235,14 +294,14 @@ export default function App() {
           <div className="absolute inset-0 bg-gradient-to-t from-[#12090E] via-[#12090E]/45 to-[#12090E]/20" />
           <div className="absolute inset-4 border border-[#D4AF6A]/30 rounded-[1.5rem] pointer-events-none" />
 
-          <div className="relative z-10 px-6 pb-14 pt-32 text-center">
-            <p className="text-[11px] uppercase tracking-[0.3em] text-[#F3DFAC] mb-3 font-medium">
+          <div className="relative z-10 px-6 pb-14 pt-32 text-center reveal is-visible">
+            <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.3em] text-[#F3DFAC] mb-3 font-medium">
               {isBn ? '১২ আগস্ট ২০২২ থেকে একসাথে' : 'Together Since 12 August 2022'}
             </p>
-            <h1 className="font-script text-6xl sm:text-7xl text-gold-gradient leading-[1.08] mb-2 drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
+            <h1 className="reveal-text delay-2 font-script text-6xl sm:text-7xl text-gold-gradient leading-[1.08] mb-2 drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
               Shariful &amp; Sumaiya
             </h1>
-            <p className={`text-sm sm:text-base text-[#FAF4EC]/90 max-w-sm mx-auto leading-relaxed ${isBn ? 'font-bn' : 'font-serif-en italic text-lg'}`}>
+            <p className={`reveal-text delay-3 text-sm sm:text-base text-[#FAF4EC]/90 max-w-sm mx-auto leading-relaxed ${isBn ? 'font-bn' : 'font-serif-en italic text-lg'}`}>
               {isBn
                 ? 'চার বছর, অগণিত হাসি, আর সারাজীবনের ভালোবাসা'
                 : 'Four years of love, endless laughter, and a lifetime still to go'}
@@ -250,7 +309,11 @@ export default function App() {
 
             <a
               href="#counter"
-              className="mt-8 inline-flex flex-col items-center gap-1.5 text-[11px] uppercase tracking-[0.26em] text-[#F3DFAC]/90 hover:text-[#D4AF6A] transition-colors"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('counter')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="reveal-text delay-4 mt-8 inline-flex flex-col items-center gap-1.5 text-[11px] uppercase tracking-[0.26em] text-[#F3DFAC]/90 hover:text-[#D4AF6A] transition-colors"
             >
               <span>{isBn ? 'নিচে নামুন' : 'Scroll'}</span>
               <ChevronDown className="w-4 h-4 animate-bounce" />
@@ -260,16 +323,16 @@ export default function App() {
 
         {/* 2. QURANIC BLESSING */}
         <section className="px-6 py-16 text-center reveal">
-          <p className="font-arabic text-2xl sm:text-3xl text-[#F3DFAC] leading-loose mb-5" dir="rtl" lang="ar">
+          <p className="reveal-text delay-1 font-arabic text-2xl sm:text-3xl text-[#F3DFAC] leading-loose mb-5" dir="rtl" lang="ar">
             بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </p>
-          <div className="gold-divider mb-6">
+          <div className="gold-divider reveal-text delay-2 mb-6">
             <Sparkles className="w-4 h-4 text-[#D4AF6A]" />
           </div>
-          <p className="font-arabic text-xl sm:text-2xl text-[#FAF4EC]/95 leading-[2.1] mb-4" dir="rtl" lang="ar">
+          <p className="reveal-text delay-3 font-arabic text-xl sm:text-2xl text-[#FAF4EC]/95 leading-[2.1] mb-4" dir="rtl" lang="ar">
             وَمِنْ آيَاتِهِ أَنْ خَلَقَ لَكُم مِّنْ أَنفُسِكُمْ أَزْوَاجًا لِّتَسْكُنُوا إِلَيْهَا وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً
           </p>
-          <p className={`text-xs sm:text-sm text-[#DECFC4]/85 max-w-md mx-auto leading-relaxed ${isBn ? 'font-bn' : 'italic'}`}>
+          <p className={`reveal-text delay-4 text-xs sm:text-sm text-[#DECFC4]/85 max-w-md mx-auto leading-relaxed ${isBn ? 'font-bn' : 'italic'}`}>
             {isBn
               ? '“এবং তাঁর নিদর্শনাবলীর মধ্যে রয়েছে যে, তিনি তোমাদের জন্য তোমাদের মধ্য থেকেই সঙ্গী সৃষ্টি করেছেন, যাতে তোমরা তাদের কাছে প্রশান্তি পাও এবং তিনি তোমাদের মধ্যে ভালোবাসা ও দয়া সৃষ্টি করেছেন।” — সূরা আর-রূম ৩০:২১'
               : '“And among His signs is that He created for you mates from among yourselves, that you may dwell in tranquility with them; and He placed between you affection and mercy.” — Surah Ar-Rum 30:21'}
@@ -278,19 +341,19 @@ export default function App() {
 
         {/* 3. LIVE 4-YEAR LOVE COUNTER */}
         <section id="counter" className="px-6 py-14 text-center reveal">
-          <p className="text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
+          <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
             {isBn ? 'আমাদের একসাথে পথচলা' : 'Every Moment Together'}
           </p>
-          <h2 className={`text-3xl sm:text-4xl font-semibold text-[#FAF4EC] mb-3 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+          <h2 className={`reveal-text delay-2 text-3xl sm:text-4xl font-semibold text-[#FAF4EC] mb-3 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
             {isBn ? '১২ আগস্ট ২০২২ থেকে' : 'Since 12 August 2022'}
           </h2>
-          <p className="text-xs text-[#DECFC4]/80 mb-8">
+          <p className="reveal-text delay-3 text-xs text-[#DECFC4]/80 mb-8">
             {isBn
               ? `মোট ${fmtNum(elapsed.totalDays, 'bn')} টি ভালোবাসায় ভরা দিন`
               : `${elapsed.totalDays.toLocaleString()} love-filled days and counting`}
           </p>
 
-          <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
+          <div className="reveal-text delay-4 grid grid-cols-3 gap-3 max-w-md mx-auto">
             {[
               { v: elapsed.years, en: 'Years', bn: 'বছর' },
               { v: elapsed.months, en: 'Months', bn: 'মাস' },
@@ -317,18 +380,18 @@ export default function App() {
         {/* 4. FOUR-YEAR STORY TIMELINE */}
         <section className="px-6 py-14">
           <div className="text-center mb-10 reveal">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
+            <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
               {isBn ? 'আমাদের স্মৃতিগুলো' : 'Our Journey'}
             </p>
-            <h2 className={`text-3xl sm:text-4xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+            <h2 className={`reveal-text delay-2 text-3xl sm:text-4xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
               {isBn ? 'চার বছরের ভালোবাসার গল্প' : 'Chapters of Us'}
             </h2>
-            <div className="gold-divider mt-4">
+            <div className="gold-divider reveal-text delay-3 mt-4">
               <Heart className="w-3.5 h-3.5 text-[#D4AF6A] fill-[#D4AF6A]" />
             </div>
           </div>
 
-          <div className="space-y-9">
+          <div className="space-y-10">
             {TIMELINE.map((m) => (
               <article
                 key={m.id}
@@ -346,13 +409,13 @@ export default function App() {
                   />
                 </button>
                 <div className="p-6 text-center">
-                  <p className="text-[11px] uppercase tracking-[0.22em] text-[#D4AF6A] mb-1.5">
+                  <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.22em] text-[#D4AF6A] mb-1.5">
                     {isBn ? m.dateBn : m.dateEn}
                   </p>
-                  <h3 className={`text-2xl font-semibold text-[#FAF4EC] mb-2.5 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+                  <h3 className={`reveal-text delay-2 text-2xl font-semibold text-[#FAF4EC] mb-2.5 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
                     {isBn ? m.titleBn : m.titleEn}
                   </h3>
-                  <p className={`text-sm text-[#DECFC4]/85 leading-relaxed ${isBn ? 'font-bn' : ''}`}>
+                  <p className={`reveal-text delay-3 text-sm text-[#DECFC4]/85 leading-relaxed ${isBn ? 'font-bn' : ''}`}>
                     {isBn ? m.textBn : m.textEn}
                   </p>
                 </div>
@@ -381,13 +444,13 @@ export default function App() {
               />
             </button>
             <div className="p-7 text-center bg-gradient-to-t from-[#12090E] to-[#1A0E15]">
-              <p className="text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
+              <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
                 {isBn ? 'আমাদের সবচেয়ে বড় উপহার' : 'Our Greatest Blessing'}
               </p>
-              <h2 className={`text-3xl font-semibold text-[#FAF4EC] mb-3 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+              <h2 className={`reveal-text delay-2 text-3xl font-semibold text-[#FAF4EC] mb-3 ${isBn ? 'font-bn' : 'font-serif-en'}`}>
                 {isBn ? 'আমাদের ছোট্ট পৃথিবী' : 'Our Little Family'}
               </h2>
-              <p className={`text-sm text-[#DECFC4]/85 leading-relaxed ${isBn ? 'font-bn' : ''}`}>
+              <p className={`reveal-text delay-3 text-sm text-[#DECFC4]/85 leading-relaxed ${isBn ? 'font-bn' : ''}`}>
                 {isBn
                   ? 'দুইজনের ভালোবাসা থেকে আজ আমরা একটি সুন্দর পরিবার। আল্লাহ আমাদের এই ছোট্ট পৃথিবীটিকে সবসময় হাসি-আনন্দে ভরে রাখুন, আমীন।'
                   : 'What began as two hearts choosing each other has blossomed into the most beautiful family. May Allah always bless our little world with peace, joy, and love.'}
@@ -399,10 +462,10 @@ export default function App() {
         {/* 6. SEALED LOVE LETTER */}
         <section className="px-6 py-14 reveal">
           <div className="text-center mb-6">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
+            <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
               {isBn ? 'শুধু তোমার জন্য' : 'For My Dearest Wife'}
             </p>
-            <h2 className={`text-3xl sm:text-4xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+            <h2 className={`reveal-text delay-2 text-3xl sm:text-4xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
               {isBn ? 'মনের ছোট্ট চিঠি' : 'A Letter to Sumaiya'}
             </h2>
           </div>
@@ -410,7 +473,10 @@ export default function App() {
           {!letterOpen ? (
             <button
               type="button"
-              onClick={() => setLetterOpen(true)}
+              onClick={() => {
+                setAutoScroll(false);
+                setLetterOpen(true);
+              }}
               className="w-full rounded-[1.75rem] border border-[#D4AF6A]/45 bg-[linear-gradient(145deg,#24131D,#160B11)] py-12 px-6 text-center shadow-[0_18px_45px_rgba(0,0,0,0.45)] hover:border-[#F3DFAC] transition-all cursor-pointer group"
             >
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D4AF6A]/15 border border-[#D4AF6A]/50 text-[#F3DFAC] mb-4 group-hover:scale-110 transition-transform">
@@ -424,7 +490,7 @@ export default function App() {
               </p>
             </button>
           ) : (
-            <div className="rounded-[1.75rem] border border-[#D4AF6A]/40 bg-[#FAF4EC] text-[#2A1821] p-7 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+            <div className="animate-unfold rounded-[1.75rem] border border-[#D4AF6A]/40 bg-[#FAF4EC] text-[#2A1821] p-7 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
               <p className={`text-xs uppercase tracking-[0.22em] text-[#8F5E24] mb-4 ${isBn ? 'font-bn' : ''}`}>
                 {isBn ? 'প্রিয় সুমাইয়া,' : 'My Dearest Sumaiya,'}
               </p>
@@ -469,15 +535,15 @@ export default function App() {
         {/* 7. PHOTO GALLERY */}
         <section className="px-6 py-12 reveal">
           <div className="text-center mb-7">
-            <p className="text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
+            <p className="reveal-text delay-1 text-[11px] uppercase tracking-[0.26em] text-[#D4AF6A] mb-2">
               {isBn ? 'প্রিয় মুহূর্তগুলো' : 'Captured Moments'}
             </p>
-            <h2 className={`text-3xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
+            <h2 className={`reveal-text delay-2 text-3xl font-semibold text-[#FAF4EC] ${isBn ? 'font-bn' : 'font-serif-en'}`}>
               {isBn ? 'স্মৃতির অ্যালবাম' : 'Our Gallery'}
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="reveal-text delay-3 grid grid-cols-2 gap-3">
             {GALLERY.map((img, i) => (
               <button
                 key={i}
@@ -501,28 +567,37 @@ export default function App() {
         </section>
 
         {/* 8. CLOSING */}
-        <footer className="relative px-6 pt-16 pb-24 text-center reveal">
-          <div className="gold-divider mb-6">
+        <footer className="relative px-6 pt-16 pb-28 text-center reveal">
+          <div className="gold-divider reveal-text delay-1 mb-6">
             <Heart className="w-4 h-4 text-[#D4AF6A] fill-[#D4AF6A]" />
           </div>
-          <p className="font-arabic text-2xl text-[#F3DFAC] mb-3" dir="rtl" lang="ar">
+          <p className="reveal-text delay-2 font-arabic text-2xl text-[#F3DFAC] mb-3" dir="rtl" lang="ar">
             بَارَكَ ٱللَّٰهُ لَنَا فِي حُبِّنَا
           </p>
-          <p className="font-script text-5xl text-gold-gradient mb-2">
+          <p className="reveal-text delay-3 font-script text-5xl text-gold-gradient mb-2">
             Shariful &amp; Sumaiya
           </p>
-          <p className="text-xs uppercase tracking-[0.26em] text-[#DECFC4]/80 mb-5">
+          <p className="reveal-text delay-4 text-xs uppercase tracking-[0.26em] text-[#DECFC4]/80 mb-5">
             {isBn ? '১২ আগস্ট ২০২২ · চিরদিন একসাথে' : '12 August 2022 · Always & Forever'}
           </p>
-          <p className="text-[11px] text-[#DECFC4]/55">
+          <p className="reveal-text delay-4 text-[11px] text-[#DECFC4]/55">
             {isBn ? 'ভালোবাসায় তৈরি, শুধু সুমাইয়ার জন্য' : 'Made with love, for Sumaiya Islam'}
           </p>
         </footer>
       </div>
 
-      {/* Floating Bottom-Right Language & Music Controls */}
+      {/* Floating Bottom-Right Auto-Scroll, Language & Music Controls */}
       {gateHidden && (
         <div className="fixed bottom-5 right-5 z-40 flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={toggleAutoScroll}
+            aria-label={autoScroll ? 'Pause auto scroll' : 'Start auto scroll'}
+            title={autoScroll ? 'Pause Auto-Scroll' : 'Play Auto-Scroll'}
+            className="w-11 h-11 rounded-full border border-[#D4AF6A]/60 bg-[#1B0F16]/90 backdrop-blur-md text-[#F3DFAC] flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.5)] hover:border-[#F3DFAC] transition-all cursor-pointer"
+          >
+            {autoScroll ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+          </button>
           <button
             type="button"
             onClick={() => setLang((prev) => (prev === 'en' ? 'bn' : 'en'))}
