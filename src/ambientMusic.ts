@@ -1,6 +1,6 @@
 /**
- * Lush, warm romantic piano + string pad + expressive melody engine (Web Audio API).
- * Completely self-contained with zero broken external audio links.
+ * Loud, lush, emotional romantic piano + harp + warm string orchestra engine (Web Audio API).
+ * Tuned with safe limiting so it plays loudly and clearly on both laptop and phone speakers.
  */
 export class RomanticAudioPlayer {
   private ctx: AudioContext | null = null;
@@ -11,29 +11,39 @@ export class RomanticAudioPlayer {
   private playing = false;
   private muted = false;
 
-  // Classic emotional romantic progression (C -> G/B -> Am7 -> Em -> Fmaj7 -> C/E -> Dm7 -> Gsus4)
-  private readonly bars: { bass: number; pad: number[]; arp: number[]; melody: (number | null)[] }[] = [
-    { bass: 130.81, pad: [261.63, 329.63, 392.0], arp: [261.63, 329.63, 392.0, 523.25], melody: [659.25, null, 587.33, 523.25] },
-    { bass: 123.47, pad: [246.94, 293.66, 392.0], arp: [246.94, 293.66, 392.0, 493.88], melody: [587.33, null, 493.88, 392.0] },
-    { bass: 110.0,  pad: [220.0,  261.63, 329.63], arp: [220.0, 261.63, 329.63, 440.0], melody: [523.25, null, 493.88, 440.0] },
-    { bass: 82.41,  pad: [196.0,  246.94, 329.63], arp: [196.0, 246.94, 329.63, 392.0], melody: [493.88, null, 392.0, null] },
-    { bass: 87.31,  pad: [220.0,  261.63, 349.23], arp: [174.61, 220.0, 261.63, 349.23], melody: [440.0, null, 523.25, 587.33] },
-    { bass: 82.41,  pad: [196.0,  261.63, 329.63], arp: [196.0, 261.63, 329.63, 392.0], melody: [523.25, null, 440.0, 392.0] },
-    { bass: 146.83, pad: [220.0,  261.63, 349.23], arp: [220.0, 293.66, 349.23, 440.0], melody: [440.0, null, 392.0, 349.23] },
-    { bass: 98.0,   pad: [196.0,  261.63, 293.66], arp: [196.0, 246.94, 293.66, 392.0], melody: [392.0, null, 440.0, 493.88] },
+  // Classic romantic ballad progression (C - G/B - Am7 - Em - Fmaj7 - C/E - Dm7 - Gsus4)
+  private readonly bars: {
+    bass: number;
+    pad: number[];
+    arp: number[];
+    melody: (number | null)[];
+  }[] = [
+    { bass: 130.81, pad: [261.63, 329.63, 392.0], arp: [261.63, 329.63, 392.0, 523.25], melody: [659.25, 783.99, 659.25, 587.33] },
+    { bass: 123.47, pad: [246.94, 293.66, 392.0], arp: [246.94, 293.66, 392.0, 493.88], melody: [587.33, 659.25, 587.33, 493.88] },
+    { bass: 110.0,  pad: [220.0,  261.63, 329.63], arp: [220.0, 261.63, 329.63, 440.0], melody: [523.25, 659.25, 587.33, 523.25] },
+    { bass: 82.41,  pad: [196.0,  246.94, 329.63], arp: [196.0, 246.94, 329.63, 392.0], melody: [493.88, 523.25, 493.88, 392.0] },
+    { bass: 87.31,  pad: [220.0,  261.63, 349.23], arp: [174.61, 220.0, 261.63, 349.23], melody: [440.0, 523.25, 659.25, 587.33] },
+    { bass: 82.41,  pad: [196.0,  261.63, 329.63], arp: [196.0, 261.63, 329.63, 392.0], melody: [523.25, 493.88, 440.0, 392.0] },
+    { bass: 146.83, pad: [220.0,  261.63, 349.23], arp: [220.0, 293.66, 349.23, 440.0], melody: [440.0, 523.25, 493.88, 440.0] },
+    { bass: 98.0,   pad: [196.0,  246.94, 293.66], arp: [196.0, 246.94, 293.66, 392.0], melody: [392.0, 493.88, 587.33, 523.25] },
   ];
 
   start() {
     if (this.playing) return;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new AudioCtx();
       this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.value = -16;
-      this.compressor.knee.value = 24;
-      this.compressor.ratio.value = 4;
+      this.compressor.threshold.value = -10;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 5;
+      this.compressor.attack.value = 0.005;
+      this.compressor.release.value = 0.25;
+
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.34;
+      this.masterGain.gain.value = this.muted ? 0 : 0.85;
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
     }
@@ -42,13 +52,14 @@ export class RomanticAudioPlayer {
     }
     this.playing = true;
     this.playTick();
-    this.timer = window.setInterval(() => this.playTick(), 620);
+    this.timer = window.setInterval(() => this.playTick(), 540);
   }
 
-  private playPianoNote(freq: number, now: number, peak: number, dur: number) {
+  private playPiano(freq: number, now: number, peak: number, dur: number, bright = false) {
     if (!this.ctx || !this.masterGain) return;
     const osc1 = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
+    const osc2Gain = this.ctx.createGain();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
@@ -56,16 +67,14 @@ export class RomanticAudioPlayer {
     osc1.frequency.setValueAtTime(freq, now);
     osc2.type = 'sine';
     osc2.frequency.setValueAtTime(freq * 2, now);
-
-    const osc2Gain = this.ctx.createGain();
-    osc2Gain.gain.value = 0.22;
+    osc2Gain.gain.value = bright ? 0.42 : 0.28;
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1950, now);
-    filter.frequency.exponentialRampToValueAtTime(520, now + dur);
+    filter.frequency.setValueAtTime(bright ? 3200 : 2200, now);
+    filter.frequency.exponentialRampToValueAtTime(650, now + dur);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.03);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.025);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc1.connect(filter);
@@ -76,32 +85,37 @@ export class RomanticAudioPlayer {
 
     osc1.start(now);
     osc2.start(now);
-    osc1.stop(now + dur + 0.05);
-    osc2.stop(now + dur + 0.05);
+    osc1.stop(now + dur + 0.06);
+    osc2.stop(now + dur + 0.06);
   }
 
-  private playStringPad(freqs: number[], bass: number, now: number, dur: number) {
+  private playStrings(freqs: number[], bass: number, now: number, dur: number) {
     if (!this.ctx || !this.masterGain) return;
     const filter = this.ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 950;
+    filter.frequency.value = 1250;
+
     const padGain = this.ctx.createGain();
     padGain.gain.setValueAtTime(0.0001, now);
-    padGain.gain.linearRampToValueAtTime(0.2, now + 0.65);
-    padGain.gain.linearRampToValueAtTime(0.14, now + dur - 0.6);
+    padGain.gain.linearRampToValueAtTime(0.32, now + 0.5);
+    padGain.gain.linearRampToValueAtTime(0.24, now + dur - 0.5);
     padGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
     filter.connect(padGain);
     padGain.connect(this.masterGain);
 
     [bass, ...freqs].forEach((f, idx) => {
       if (!this.ctx) return;
       const osc = this.ctx.createOscillator();
-      osc.type = idx === 0 ? 'sine' : 'triangle';
+      osc.type = idx === 0 ? 'sine' : 'sawtooth';
       osc.frequency.setValueAtTime(f, now);
-      osc.detune.value = idx % 2 === 0 ? -4 : 4;
-      osc.connect(filter);
+      osc.detune.value = idx % 2 === 0 ? -6 : 6;
+      const subGain = this.ctx.createGain();
+      subGain.gain.value = idx === 0 ? 0.55 : 0.14;
+      osc.connect(subGain);
+      subGain.connect(filter);
       osc.start(now);
-      osc.stop(now + dur + 0.1);
+      osc.stop(now + dur + 0.08);
     });
   }
 
@@ -113,15 +127,16 @@ export class RomanticAudioPlayer {
     const bar = this.bars[barIdx];
 
     if (beat === 0) {
-      this.playStringPad(bar.pad, bar.bass, now, 2.75);
+      this.playStrings(bar.pad, bar.bass, now, 2.45);
     }
 
-    const arpFreq = bar.arp[beat];
-    this.playPianoNote(arpFreq, now, beat === 0 ? 0.36 : 0.26, 2.1);
+    // Full harp-like broken chord
+    this.playPiano(bar.arp[beat], now, beat === 0 ? 0.42 : 0.3, 1.9, false);
 
-    const melFreq = bar.melody[beat];
-    if (melFreq) {
-      this.playPianoNote(melFreq, now + 0.01, 0.45, 2.5);
+    // Expressive soaring melody (loud & crystal clear)
+    const mel = bar.melody[beat];
+    if (mel) {
+      this.playPiano(mel, now + 0.01, 0.55, 2.2, true);
     }
 
     this.step += 1;
@@ -130,7 +145,7 @@ export class RomanticAudioPlayer {
   setMuted(muted: boolean) {
     this.muted = muted;
     if (!this.masterGain || !this.ctx) return;
-    this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.34, this.ctx.currentTime, 0.1);
+    this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);
   }
 
   stop() {
