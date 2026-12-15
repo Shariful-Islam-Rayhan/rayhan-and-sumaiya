@@ -139,6 +139,8 @@ export default function App() {
   const audioRef = useRef<RomanticAudioPlayer | null>(null);
   const accScrollRef = useRef(0);
   const lastTsRef = useRef<number | null>(null);
+  const pausedByHoverRef = useRef(false);
+  const pausedByTouchRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -176,6 +178,13 @@ export default function App() {
       const dt = Math.min((ts - lastTsRef.current) / 1000, 0.08);
       lastTsRef.current = ts;
 
+      // Pause while mouse hovers over a photo/section or finger touches the screen
+      if (pausedByHoverRef.current || pausedByTouchRef.current) {
+        accScrollRef.current = window.scrollY;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+
       const maxScroll = Math.max(
         0,
         document.documentElement.scrollHeight - window.innerHeight
@@ -190,8 +199,32 @@ export default function App() {
       rafId = requestAnimationFrame(tick);
     };
 
+    const onTouchStart = () => {
+      pausedByTouchRef.current = true;
+      accScrollRef.current = window.scrollY;
+    };
+    const onTouchEnd = () => {
+      pausedByTouchRef.current = false;
+      accScrollRef.current = window.scrollY;
+      lastTsRef.current = null;
+    };
+    const onWheel = () => {
+      accScrollRef.current = window.scrollY;
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: true });
+
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('wheel', onWheel);
+    };
   }, [autoScroll, gateHidden, lightbox]);
 
   const elapsed = useMemo(() => getElapsed(now), [now]);
@@ -311,9 +344,11 @@ export default function App() {
       )}
 
       {/* Centered Mobile-First Vertical Story Column */}
-      <div className="relative z-20 mx-auto w-full max-w-[520px] min-h-screen bg-[linear-gradient(180deg,#160C11_0%,#12090E_50%,#180D13_100%)] shadow-[0_0_100px_rgba(0,0,0,0.7)] border-x border-[#D4AF6A]/15">
+      <div onMouseEnter={() => { pausedByHoverRef.current = true; }}
+        onMouseLeave={() => { pausedByHoverRef.current = false; accScrollRef.current = window.scrollY; lastTsRef.current = null; }}
+        className="relative z-20 mx-auto w-full max-w-[520px] min-h-screen bg-[linear-gradient(180deg,#160C11_0%,#12090E_50%,#180D13_100%)] shadow-[0_0_100px_rgba(0,0,0,0.7)] sm:border-x border-[#D4AF6A]/15">
         {/* 1. HERO */}
-        <section className="relative min-h-[96vh] flex flex-col justify-end overflow-hidden">
+        <section className="relative min-h-[100svh] flex flex-col justify-end overflow-hidden">
           <img
             src={`${BASE}photos/hero.jpg`}
             alt="Shariful Islam Rayhan and Sumaiya Islam"
@@ -326,7 +361,7 @@ export default function App() {
             <p className={`reveal-text delay-1 text-xs tracking-[0.22em] text-[#F3DFAC] mb-3 font-medium ${isBn ? 'font-bn' : 'uppercase'}`}>
               {isBn ? '১২ আগস্ট ২০২২ থেকে একসাথে' : 'Together Since 12 August 2022'}
             </p>
-            <h1 className="reveal-text delay-2 font-script text-6xl sm:text-7xl text-gold-gradient leading-[1.08] mb-2 drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
+            <h1 className="reveal-text delay-2 font-script text-[2.85rem] sm:text-7xl text-gold-gradient leading-[1.08] mb-2 drop-shadow-[0_4px_20px_rgba(0,0,0,0.6)]">
               Shariful &amp; Sumaiya
             </h1>
             <p className={`reveal-text delay-3 text-sm sm:text-base text-[#FAF4EC]/95 max-w-sm mx-auto leading-relaxed ${isBn ? 'font-bn' : 'font-serif-en italic text-lg'}`}>
@@ -350,7 +385,7 @@ export default function App() {
         </section>
 
         {/* 2. QURANIC BLESSING */}
-        <section className="px-6 py-16 text-center reveal">
+        <section className="px-5 sm:px-5 sm:px-5 sm:px-6 py-10 sm:py-12 sm:py-14 sm:py-16 text-center reveal">
           <p className="reveal-text delay-1 font-arabic text-2xl sm:text-3xl text-[#F3DFAC] leading-loose mb-5" dir="rtl" lang="ar">
             بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
           </p>
@@ -368,7 +403,7 @@ export default function App() {
         </section>
 
         {/* 3. LIVE 4-YEAR LOVE COUNTER */}
-        <section id="counter" className="px-6 py-14 text-center reveal">
+        <section id="counter" className="px-5 sm:px-5 sm:px-6 py-10 sm:py-12 sm:py-14 text-center reveal">
           <p className={`reveal-text delay-1 text-xs tracking-[0.2em] text-[#D4AF6A] mb-2 ${isBn ? 'font-bn' : 'uppercase'}`}>
             {isBn ? 'আমাদের একসাথে পথচলা' : 'Every Moment Together'}
           </p>
@@ -406,7 +441,7 @@ export default function App() {
         </section>
 
         {/* 4. FOUR-YEAR STORY TIMELINE */}
-        <section className="px-6 py-14">
+        <section className="px-5 sm:px-5 sm:px-6 py-10 sm:py-12 sm:py-14">
           <div className="text-center mb-10 reveal">
             <p className={`reveal-text delay-1 text-xs tracking-[0.2em] text-[#D4AF6A] mb-2 ${isBn ? 'font-bn' : 'uppercase'}`}>
               {isBn ? 'আমাদের স্মৃতিগুলো' : 'Our Journey'}
@@ -453,7 +488,7 @@ export default function App() {
         </section>
 
         {/* 5. OUR LITTLE FAMILY SPOTLIGHT */}
-        <section className="px-6 py-14 reveal">
+        <section className="px-5 sm:px-5 sm:px-6 py-10 sm:py-12 sm:py-14 reveal">
           <div className="relative rounded-[2rem] overflow-hidden border border-[#D4AF6A]/45 bg-[#160C12] shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
             <button
               type="button"
@@ -488,7 +523,7 @@ export default function App() {
         </section>
 
         {/* 6. SEALED LOVE LETTER */}
-        <section className="px-6 py-14 reveal">
+        <section className="px-5 sm:px-5 sm:px-6 py-10 sm:py-12 sm:py-14 reveal">
           <div className="text-center mb-6">
             <p className={`reveal-text delay-1 text-xs tracking-[0.2em] text-[#D4AF6A] mb-2 ${isBn ? 'font-bn' : 'uppercase'}`}>
               {isBn ? 'শুধু তোমার জন্য' : 'For My Dearest Wife'}
@@ -563,7 +598,7 @@ export default function App() {
         </section>
 
         {/* 7. PHOTO GALLERY */}
-        <section className="px-6 py-12 reveal">
+        <section className="px-5 sm:px-6 py-10 sm:py-12 reveal">
           <div className="text-center mb-7">
             <p className={`reveal-text delay-1 text-xs tracking-[0.2em] text-[#D4AF6A] mb-2 ${isBn ? 'font-bn' : 'uppercase'}`}>
               {isBn ? 'প্রিয় মুহূর্তগুলো' : 'Captured Moments'}
@@ -618,7 +653,7 @@ export default function App() {
 
       {/* Floating Bottom-Right Controls */}
       {gateHidden && (
-        <div className="fixed bottom-5 right-5 z-40 flex flex-col gap-2.5">
+        <div className="fixed bottom-4 right-3.5 sm:bottom-5 sm:right-5 z-40 flex flex-col gap-2">
           <button
             type="button"
             onClick={toggleAutoScroll}
